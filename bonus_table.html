@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>ЛР7 — Бонусне завдання: Динамічна таблиця (jQuery)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 820px; margin: 40px auto; padding: 0 16px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    button { padding: 8px 14px; font-size: 14px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { border: 1px solid #ccc; padding: 10px; text-align: left; }
+    th { background: #f4f4f4; }
+    #status { margin-bottom: 10px; font-size: 14px; color: #444; }
+    .warn { color: #9a5b00; font-weight: bold; }
+    .error { color: #b00020; font-weight: bold; }
+  </style>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+<body>
+  <h1>Дані з API (jQuery AJAX)</h1>
+
+  <div class="controls">
+    <button id="btn-refresh" type="button">Оновити дані</button>
+    <button id="btn-sort-name" type="button">Сортувати за ім'ям (name)</button>
+    <button id="btn-sort-affiliation" type="button">Сортувати за фракцією (affiliation)</button>
+  </div>
+
+  <div id="status">Готово до завантаження.</div>
+
+  <table id="data-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Ім'я (name)</th>
+        <th>Фракція (affiliation)</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    $(function () {
+      const API_URL = "proxy.php";
+      let currentSortField = null;
+      let sortAsc = true;
+
+      // Тимчасові тестові дані на випадок HTTP 502 від зовнішнього API
+      const FALLBACK_ROWS = [
+        { name: "Arthur Pendelton", affiliation: "Order of Dawn" },
+        { name: "Lyra Vance", affiliation: "Iron Syndicate" },
+        { name: "Kaelen Thorne", affiliation: "Order of Dawn" },
+        { name: "Mira Solis", affiliation: "Emerald Guild" },
+        { name: "Dorian Greywood", affiliation: "Iron Syndicate" },
+        { name: "Sora Lindqvist", affiliation: "Emerald Guild" }
+      ];
+
+      function normalizeRows(response) {
+        if (Array.isArray(response)) return response;
+        if (response && Array.isArray(response.data)) return response.data;
+        if (response && Array.isArray(response.items)) return response.items;
+        return [];
+      }
+
+      function sortClientSide(rows, field, asc) {
+        if (!field) return rows;
+        return [...rows].sort(function (a, b) {
+          const valA = String(a[field] ?? "").toLowerCase();
+          const valB = String(b[field] ?? "").toLowerCase();
+          if (valA < valB) return asc ? -1 : 1;
+          if (valA > valB) return asc ? 1 : -1;
+          return 0;
+        });
+      }
+
+      function renderTable(rows) {
+        const $tbody = $("#data-table tbody");
+        $tbody.empty();
+
+        if (rows.length === 0) {
+          $tbody.append('<tr><td colspan="3">Дані відсутні.</td></tr>');
+          return;
+        }
+
+        rows.forEach(function (item, index) {
+          const $tr = $("<tr>");
+          $tr.append($("<td>").text(index + 1));
+          $tr.append($("<td>").text(item.name ?? "—"));
+          $tr.append($("<td>").text(item.affiliation ?? "—"));
+          $tbody.append($tr);
+        });
+      }
+
+      function formatSortSuffix() {
+        if (!currentSortField) return "";
+        return ` | Сортування: ${currentSortField} (${sortAsc ? "за зростанням" : "за спаданням"})`;
+      }
+
+      function fetchTableData() {
+        $("#status").removeClass("error warn").text("Завантаження даних...");
+
+        const params = {};
+        if (currentSortField) {
+          params.sort = currentSortField;
+          params.order = sortAsc ? "asc" : "desc";
+        }
+
+        $.ajax({
+          url: API_URL,
+          method: "GET",
+          data: params,
+          dataType: "json"
+        })
+          .done(function (response) {
+            const rows = sortClientSide(normalizeRows(response), currentSortField, sortAsc);
+            renderTable(rows);
+            $("#status")
+              .removeClass("error warn")
+              .text(`Завантажено записів: ${rows.length}${formatSortSuffix()}`);
+          })
+          .fail(function (jqXHR, textStatus) {
+            if (jqXHR.status === 502 || jqXHR.status === 0) {
+              const rows = sortClientSide(FALLBACK_ROWS, currentSortField, sortAsc);
+              renderTable(rows);
+              $("#status")
+                .removeClass("error")
+                .addClass("warn")
+                .text(
+                  `API повернуло ${jqXHR.status} — використано тимчасові тестові дані (${rows.length} записів)${formatSortSuffix()}.`
+                );
+              return;
+            }
+
+            $("#status")
+              .removeClass("warn")
+              .addClass("error")
+              .text(`Помилка завантаження даних (${textStatus}, код ${jqXHR.status || "—"}).`);
+          });
+      }
+
+      function toggleSort(field) {
+        if (currentSortField === field) {
+          sortAsc = !sortAsc;
+        } else {
+          currentSortField = field;
+          sortAsc = true;
+        }
+        fetchTableData();
+      }
+
+      $("#btn-refresh").on("click", fetchTableData);
+      $("#btn-sort-name").on("click", function () {
+        toggleSort("name");
+      });
+      $("#btn-sort-affiliation").on("click", function () {
+        toggleSort("affiliation");
+      });
+
+      fetchTableData();
+    });
+  </script>
+</body>
+</html>

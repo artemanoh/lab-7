@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>ЛР7 — Завдання 2: Випадковий жарт (AJAX)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+    .box { border: 1px solid #ccc; border-radius: 8px; padding: 20px; margin-bottom: 16px; min-height: 60px; }
+    .error { color: #b00020; font-weight: bold; }
+    button { padding: 10px 18px; font-size: 15px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Випадковий жарт</h1>
+
+  <div id="joke-box" class="box">Натисніть кнопку або зачекайте завантаження...</div>
+  <button id="btn-next" type="button">Новий жарт</button>
+
+  <script>
+    let jokesCache = []; // Кешуємо масив жартів, щоб не тягнути файл повторно при кожному кліку
+
+    function pickRandomJoke(jokes) {
+      const idx = Math.floor(Math.random() * jokes.length);
+      return jokes[idx];
+    }
+
+    function renderJoke(text) {
+      const box = document.getElementById("joke-box");
+      box.classList.remove("error");
+      box.textContent = text;
+    }
+
+    function renderError(message) {
+      const box = document.getElementById("joke-box");
+      box.classList.add("error");
+      box.textContent = message;
+    }
+
+    function loadJokesAndShow() {
+      // Якщо жарти вже завантажені — просто обираємо випадковий без зайвого запиту
+      if (jokesCache.length > 0) {
+        renderJoke(pickRandomJoke(jokesCache));
+        return;
+      }
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("GET", "jokes.txt", true);
+
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const lines = xhr.responseText
+            .split(/\r?\n/)
+            .map(line => line.trim())
+            .filter(line => line.length > 0);
+
+          if (lines.length === 0) {
+            renderError("Файл jokes.txt порожній.");
+            return;
+          }
+
+          jokesCache = lines;
+          renderJoke(pickRandomJoke(jokesCache));
+        } else {
+          renderError(`Помилка завантаження жартів (HTTP ${xhr.status}).`);
+        }
+      };
+
+      xhr.onerror = function () {
+        renderError("Мережева помилка під час запиту до jokes.txt.");
+      };
+
+      xhr.send();
+    }
+
+    document.getElementById("btn-next").addEventListener("click", loadJokesAndShow);
+    window.addEventListener("DOMContentLoaded", loadJokesAndShow);
+  </script>
+</body>
+</html>
